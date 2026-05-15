@@ -1,0 +1,13 @@
+asyncpg>=0.31.0
+fastapi>=0.136.1
+groq>=1.2.0
+onnxruntime>=1.26.0
+pdfplumber>=0.11.0
+python-dotenv>=1.0.0
+python-multipart>=0.0.18
+supabase>=2.30.0
+tokenizers>=0.23.1
+uvicorn>=0.46.0
+
+[test]
+pytest>=8.0.0

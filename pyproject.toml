@@ -17,9 +17,6 @@ dependencies = [
     "uvicorn>=0.46.0",
 ]
 
-[project.scripts]
-main = "main:main"
-
 [tool.setuptools.packages.find]
 include = ["api*", "controllers*", "models*", "utils*"]
 
