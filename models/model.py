@@ -2,8 +2,6 @@ from pydantic import BaseModel
 
 
 class ChatRequest(BaseModel):
-    """Request model for the chat endpoint."""
-
     input: str
     title: str | None = None
     tags: list[str] | None = None
@@ -12,55 +10,87 @@ class ChatRequest(BaseModel):
 
 
 class ChatResponse(BaseModel):
-    """Response model for the chat endpoint."""
-
     response: str
 
 
 class PingResponse(BaseModel):
-    """Response model for the ping health check endpoint."""
-
     status: str
 
 
 class NoveltyRequest(BaseModel):
-    """Request model for the novelty evaluation endpoint."""
-
     title: str
     description: str
-    department: str | None = None
     tags: list[str] | None = None
 
 
-class ClosestMatch(BaseModel):
-    """A matched project record returned alongside a novelty evaluation."""
+class KeywordBreakdown(BaseModel):
+    keyword: str
+    category: str
+    weight: float
+    tag_frequency_popularity: float = 0.0
+    match_quality: float = 0.0
+    match_count: int = 0
+    specificity_score: float = 1.0
+    fuzzy_score: float = 0.0
+    vector_score: float = 0.0
+    combined_similarity: float = 0.0
+    matched_tag: str | None = None
+    matched_tag_similarity: float = 0.0
+    novelty: float = 0.0
+    similarity: float = 0.0
 
+
+class ClosestMatch(BaseModel):
     id: str
     title: str
-    department: str | None = None
     tags: list[str] = []
     similarity: float
 
 
-class NoveltyResponse(BaseModel):
-    """Response model for the novelty evaluation endpoint."""
+class GroupedMatch(BaseModel):
+    title: str
+    tags: list[str] = []
+    similarity: float
+    duplicate_count: int = 1
 
+
+class MatchedTag(BaseModel):
+    generated_keyword: str
+    matched_tag: str | None = None
+    similarity: float = 0.0
+
+
+class DimensionScores(BaseModel):
+    technical_originality: int
+    problem_solution_fit: int
+    user_operational_impact: int
+    scalability_future_proofing: int
+
+
+class NoveltyResponse(BaseModel):
     novelty_score: float
     level: str
+    dimension_scores: DimensionScores | None = None
     confidence: float
     semantic_similarity: float
     semantic_novelty: float
     tag_similarity: float
+    tag_vector_similarity: float = 0.0
     tag_novelty: float
     closest_matches: list[ClosestMatch]
-    matched_tags: list[str]
+    grouped_matches: list[GroupedMatch] = []
+    matched_tags: list[MatchedTag] = []
+    matched_tags_simple: list[str] = []
     generated_keywords: list[str]
+    keyword_breakdown: list[KeywordBreakdown] = []
+    average_keyword_weight: float = 1.0
+    recommendations: list[str] = []
+    suggested_titles: list[str] = []
+    why_score_is_low: list[str] = []
     explanation: str
 
 
 class IngestPDFResponse(BaseModel):
-    """Response model for the PDF ingestion endpoint."""
-
     success: bool
     source_file: str
     file_hash: str
@@ -73,19 +103,14 @@ class IngestPDFResponse(BaseModel):
 
 
 class ProjectSearchResult(BaseModel):
-    """A single project result returned from a novelty search."""
-
     id: str
     title: str
     keywords: list[str]
-    department: str | None = None
     similarity: float
     keyword_overlap: float
 
 
 class ProjectSearchResponse(BaseModel):
-    """Response model for the novelty search endpoint."""
-
     success: bool
     input_title: str
     input_keywords: list[str]

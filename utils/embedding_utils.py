@@ -8,6 +8,8 @@ from utils.vectoriser import Vectoriser
 
 logger = logging.getLogger(__name__)
 
+_vectoriser: Vectoriser | None = None
+
 
 def get_embedding_function() -> Callable[[str], list[float]]:
     """Return a default embedding function using the Vectoriser model.
@@ -15,7 +17,10 @@ def get_embedding_function() -> Callable[[str], list[float]]:
     Returns:
         A callable that takes a string and returns a list of floats.
     """
-    return Vectoriser().embed
+    global _vectoriser
+    if _vectoriser is None:
+        _vectoriser = Vectoriser()
+    return _vectoriser.embed
 
 
 def embed_text(text: str, embed_fn: Callable[[str], list[float]] | None = None) -> list[float]:

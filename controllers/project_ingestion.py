@@ -55,7 +55,6 @@ def invalidate_hashes_cache(table_name: str = TABLE_NAME):
 
 def ingest_project_pdf(
     pdf_path: str,
-    department: str | None = None,
     force: bool = False,
     database: Database | None = None,
     embed_fn: Callable[[str], list[float]] | None = None,
@@ -65,7 +64,6 @@ def ingest_project_pdf(
 
     Args:
         pdf_path: Path to the PDF file.
-        department: Optional department label to assign to all records.
         force: If True, reprocess even if previously ingested.
         database: Database instance for uploads.
         embed_fn: Optional embedding function.
@@ -117,7 +115,6 @@ def ingest_project_pdf(
         records = parse_project_records(
             text,
             source_file=pdf_path,
-            department=department,
         )
         cache.set(f"parsed_records:{text_hash}", records)
 
@@ -224,7 +221,6 @@ def _batch_upload(
             "title": r["title"],
             "normalized_title": r.get("normalized_title", ""),
             "keywords": r.get("keywords", []),
-            "department": r.get("department"),
             "source_file": r.get("source_file", ""),
             "raw_text": r.get("raw_text", ""),
             "embedding_text": r.get("embedding_text", ""),
@@ -260,7 +256,6 @@ def _individual_upload(
                 "title": r["title"],
                 "normalized_title": r.get("normalized_title", ""),
                 "keywords": r.get("keywords", []),
-                "department": r.get("department"),
                 "source_file": r.get("source_file", ""),
                 "raw_text": r.get("raw_text", ""),
                 "embedding_text": r.get("embedding_text", ""),

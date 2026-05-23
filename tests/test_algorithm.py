@@ -14,34 +14,41 @@ class TestAlgorithm:
     def test_popularity_zero_division(self, algo):
         assert algo.popularity(5, 0) == 0.0
 
-    def test_tagScore_normal(self, algo):
-        result = algo.tagScore(5, 3, 0.5)
-        assert isinstance(result, float)
+    def test_tagScore_none_in_db(self, algo):
+        result = algo.tagScore(0, 100)
+        assert result == 1.0
 
-    def test_tagScore_zero_n_tags(self, algo):
-        assert algo.tagScore(0, 3, 0.5) == 0.0
+    def test_tagScore_all_match(self, algo):
+        result = algo.tagScore(100, 100)
+        assert result == 0.0
 
-    def test_tagScore_zero_n_matches(self, algo):
-        assert algo.tagScore(5, 0, 0.5) == 0.0
+    def test_tagScore_partial(self, algo):
+        result = algo.tagScore(30, 100)
+        assert result == pytest.approx(0.7071, rel=1e-3)
 
-    def test_tagScore_zero_popularity(self, algo):
-        assert algo.tagScore(5, 3, 0.0) == 0.0
+    def test_tagScore_zero_total(self, algo):
+        assert algo.tagScore(5, 0) == 1.0
 
     def test_averageTagScore_empty(self, algo):
-        assert algo.averageTagScore([], [], []) == 0.0
+        assert algo.averageTagScore([]) == 0.0
 
     def test_averageTagScore_normal(self, algo):
-        n_tags = [("a", 5), ("b", 3)]
-        n_matches = [("a", 3), ("b", 2)]
-        popularity = [("a", 0.5), ("b", 0.6)]
-        result = algo.averageTagScore(n_tags, n_matches, popularity)
+        result = algo.averageTagScore([0.8, 0.6, 0.4])
+        assert result == pytest.approx(0.6)
+
+    def test_weighted_tagScore_rare_tag(self, algo):
+        result = algo.weighted_tagScore(2, 100, "biometric")
         assert isinstance(result, float)
+        assert result > 0
 
     def test_similarityNovelty_normal(self, algo):
-        assert algo.similarityNovelty(0.5) == 2.0
+        assert algo.similarityNovelty(0.5) == 0.5
+
+    def test_similarityNovelty_one(self, algo):
+        assert algo.similarityNovelty(1.0) == 0.0
 
     def test_similarityNovelty_zero(self, algo):
-        assert algo.similarityNovelty(0) == float("inf")
+        assert algo.similarityNovelty(0.0) == 1.0
 
     def test_noveltyScore_normal(self, algo):
         assert algo.noveltyScore(50, 60, 70) == 60.0

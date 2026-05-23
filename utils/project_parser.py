@@ -34,14 +34,12 @@ _NUMBER_LINE = re.compile(r"^(\d+)\s+(.+)", re.MULTILINE)
 def parse_project_records(
     text: str,
     source_file: str | None = None,
-    department: str | None = None,
 ) -> list[dict[str, Any]]:
     """Parse project records from raw text, trying multiple format heuristics.
 
     Args:
         text: Raw text extracted from a PDF or other source.
         source_file: Optional source filename for attribution.
-        department: Optional department to assign to all parsed records.
 
     Returns:
         A list of parsed project record dicts.
@@ -51,31 +49,31 @@ def parse_project_records(
         return []
 
     # Try compact numbered format (Bells University style)
-    records = _try_compact_numbered_format(text, source_file, department)
+    records = _try_compact_numbered_format(text, source_file)
     if records:
         logger.info("Parsed %d records using compact numbered format", len(records))
         return records
 
     # Try numbered list format
-    records = _try_numbered_format(text, source_file, department)
+    records = _try_numbered_format(text, source_file)
     if records:
         logger.info("Parsed %d records using numbered format", len(records))
         return records
 
     # Try tab/CSV-like format
-    records = _try_tsv_format(text, source_file, department)
+    records = _try_tsv_format(text, source_file)
     if records:
         logger.info("Parsed %d records using TSV/table format", len(records))
         return records
 
     # Try label-based format
-    records = _try_label_format(text, source_file, department)
+    records = _try_label_format(text, source_file)
     if records:
         logger.info("Parsed %d records using label format", len(records))
         return records
 
     # Try table pipe format
-    records = _try_pipe_table_format(text, source_file, department)
+    records = _try_pipe_table_format(text, source_file)
     if records:
         logger.info("Parsed %d records using pipe-table format", len(records))
         return records
@@ -88,7 +86,6 @@ def _make_record(
     title: str,
     keywords: list[str],
     source_file: str | None,
-    department: str | None,
 ) -> dict[str, Any]:
     """Build a standardised project record dict from parsed fields.
 
@@ -96,10 +93,9 @@ def _make_record(
         title: The project title.
         keywords: List of keyword strings.
         source_file: Optional source filename.
-        department: Optional department name.
 
     Returns:
-        A dict with title, normalised title, hash, keywords, department, and
+        A dict with title, normalised title, hash, keywords, and
         embedding text fields.
     """
     from utils.hash_utils import hash_title
@@ -114,7 +110,6 @@ def _make_record(
         "normalized_title": norm_title,
         "title_hash": title_hash,
         "keywords": keywords,
-        "department": department,
         "source_file": source_file or "",
         "raw_text": raw_title,
         "embedding_text": embedding_text,
@@ -124,7 +119,6 @@ def _make_record(
 def _try_compact_numbered_format(
     text: str,
     source_file: str | None,
-    department: str | None,
 ) -> list[dict[str, Any]]:
     """Parse records in compact numbered format (Bells University style).
 
@@ -135,7 +129,6 @@ def _try_compact_numbered_format(
     Args:
         text: Raw text to parse.
         source_file: Optional source filename.
-        department: Optional department assignment.
 
     Returns:
         List of parsed record dicts.
@@ -155,7 +148,7 @@ def _try_compact_numbered_format(
         body = m.group(2).strip()
         title, keywords = _split_title_keywords_from_body(body)
         if title:
-            records.append(_make_record(title, keywords, source_file, department))
+            records.append(_make_record(title, keywords, source_file))
 
     for line in lines:
         line = line.strip()
@@ -388,14 +381,12 @@ def _get_name_set() -> set[str]:
 def _try_numbered_format(
     text: str,
     source_file: str | None,
-    department: str | None,
 ) -> list[dict[str, Any]]:
     """Parse records in numbered list format (e.g. "1. Title" with optional keyword line).
 
     Args:
         text: Raw text to parse.
         source_file: Optional source filename.
-        department: Optional department assignment.
 
     Returns:
         List of parsed record dicts.
@@ -419,7 +410,7 @@ def _try_numbered_format(
                     kw_list = normalize_keywords(kw_match.group(1))
                     i += 1
             if title:
-                records.append(_make_record(title, kw_list, source_file, department))
+                records.append(_make_record(title, kw_list, source_file))
         i += 1
     return records
 
@@ -427,14 +418,12 @@ def _try_numbered_format(
 def _try_tsv_format(
     text: str,
     source_file: str | None,
-    department: str | None,
 ) -> list[dict[str, Any]]:
     """Parse records in TSV or tabular format with title and keyword columns.
 
     Args:
         text: Raw text to parse.
         source_file: Optional source filename.
-        department: Optional department assignment.
 
     Returns:
         List of parsed record dicts.
@@ -460,21 +449,19 @@ def _try_tsv_format(
                 if n_keywords or len(parts) >= 3:
                     kw_list = normalize_keywords(keywords_raw)
                     if kw_list:
-                        records.append(_make_record(title, kw_list, source_file, department))
+                        records.append(_make_record(title, kw_list, source_file))
     return records
 
 
 def _try_label_format(
     text: str,
     source_file: str | None,
-    department: str | None,
 ) -> list[dict[str, Any]]:
     """Parse records in label-based format (e.g. "Project Title: ..." / "Keywords: ...").
 
     Args:
         text: Raw text to parse.
         source_file: Optional source filename.
-        department: Optional department assignment.
 
     Returns:
         List of parsed record dicts.
@@ -492,7 +479,7 @@ def _try_label_format(
             keywords_raw = kw_match.group(1).strip() if kw_match else ""
             kw_list = normalize_keywords(keywords_raw) if keywords_raw else []
             if title:
-                records.append(_make_record(title, kw_list, source_file, department))
+                records.append(_make_record(title, kw_list, source_file))
         elif kw_match:
             lines = block.split("\n")
             title = ""
@@ -503,21 +490,19 @@ def _try_label_format(
             keywords_raw = kw_match.group(1).strip()
             kw_list = normalize_keywords(keywords_raw)
             if title and kw_list:
-                records.append(_make_record(title, kw_list, source_file, department))
+                records.append(_make_record(title, kw_list, source_file))
     return records
 
 
 def _try_pipe_table_format(
     text: str,
     source_file: str | None,
-    department: str | None,
 ) -> list[dict[str, Any]]:
     """Parse records from a pipe-delimited table format.
 
     Args:
         text: Raw text to parse.
         source_file: Optional source filename.
-        department: Optional department assignment.
 
     Returns:
         List of parsed record dicts.
@@ -541,7 +526,7 @@ def _try_pipe_table_format(
                 keywords_raw = parts[-1].strip()
                 kw_list = normalize_keywords(keywords_raw)
                 if title:
-                    records.append(_make_record(title, kw_list, source_file, department))
+                    records.append(_make_record(title, kw_list, source_file))
     return records
 
 

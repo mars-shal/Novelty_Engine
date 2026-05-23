@@ -80,9 +80,9 @@ returns table(
     id uuid,
     title text,
     keywords text[],
-    department text,
     source_file text,
-    similarity float
+    similarity float,
+    keyword_embedding vector(384)
 )
 language sql stable
 as $$
@@ -90,9 +90,9 @@ as $$
         id,
         title,
         keywords,
-        department,
         source_file,
-        1 - (combined_embedding <=> query_embedding) as similarity
+        1 - (combined_embedding <=> query_embedding) as similarity,
+        keyword_embedding
     from project_knowledge_base
     where 1 - (combined_embedding <=> query_embedding) > match_threshold
     order by combined_embedding <=> query_embedding

@@ -2,7 +2,7 @@
 
 ## Overview
 
-Litmus evaluates the novelty of project titles and descriptions against a knowledge base of existing projects. It uses an AI assistant (Litmus Guide) to help users interpret results and improve their proposals.
+Litmus evaluates the novelty of project titles and descriptions against a knowledge base of existing projects. It uses a brutally honest AI assistant to help users interpret results and improve their proposals.
 
 - **Base URL**: `http://localhost:8000`
 - **Format**: JSON for all request and response bodies (except PDF upload)
@@ -114,44 +114,52 @@ Evaluate the novelty of a project title and description against the existing kno
 | ------------- | -------------- | -------- | ----------------------------------------------- |
 | `title`       | string         | **Yes**  | Project title                                   |
 | `description` | string         | **Yes**  | Project description                             |
-| `department`  | string or null | No       | Department or academic unit                     |
 | `tags`        | string[] or null | No     | Optional user-provided tags                     |
 
 **Response** — `NoveltyResponse`
 
-| Field                 | Type        | Description                                                |
-| --------------------- | ----------- | ---------------------------------------------------------- |
-| `novelty_score`       | float       | Overall novelty score (0–100)                              |
-| `level`               | string      | Categorical level (see below)                              |
-| `confidence`          | float       | Confidence in the score (0–1)                              |
-| `semantic_similarity` | float       | Semantic similarity to closest matches (0–1)               |
-| `semantic_novelty`    | float       | 1 − `semantic_similarity` (0–1)                            |
-| `tag_similarity`      | float       | Overlap in tags/keywords with existing projects (0–1)      |
-| `tag_novelty`         | float       | 1 − `tag_similarity` (0–1)                                 |
-| `closest_matches`     | object[]    | Top similar projects from the knowledge base               |
-| `matched_tags`        | string[]    | Tags that matched existing records                         |
-| `generated_keywords`  | string[]    | AI-generated keywords from the title and description       |
-| `explanation`         | string      | Human-readable explanation of the score                    |
+| Field                 | Type           | Description                                                |
+| --------------------- | -------------- | ---------------------------------------------------------- |
+| `novelty_score`       | float          | Overall novelty score (0–100)                              |
+| `level`               | string         | Innovation category (see below)                            |
+| `dimension_scores`    | object         | Breakdown across 4 innovation dimensions (see below)       |
+| `confidence`          | float          | Confidence in the score (0–1)                              |
+| `semantic_similarity` | float          | Semantic similarity to closest matches (0–1)               |
+| `semantic_novelty`    | float          | 1 − `semantic_similarity` (0–1)                            |
+| `tag_similarity`      | float          | Combined fuzzy + vector tag overlap with existing projects (0–1) |
+| `tag_vector_similarity` | float        | Vector-based tag similarity component (0–1)                |
+| `tag_novelty`         | float          | 1 − `tag_similarity` (0–1)                                 |
+| `closest_matches`     | object[]       | Top similar projects from the knowledge base               |
+| `matched_tags`        | object[]       | Tags that matched existing records with similarity scores  |
+| `generated_keywords`  | string[]       | AI-generated keywords from the title and description       |
+| `explanation`         | string         | Human-readable explanation of the score                    |
 
-**Novelty levels:**
+**Innovation categories (Novelty Innovation Matrix):**
 
-| Score Range | Level              |
-| ----------- | ------------------ |
-| 0–20        | Very low novelty   |
-| 21–40       | Low novelty        |
-| 41–60       | Moderate novelty   |
-| 61–80       | High novelty       |
-| 81–100      | Very high novelty  |
+| Score Range | Category       | Definition                                                              |
+| ----------- | -------------- | ----------------------------------------------------------------------- |
+| 0–25        | Derivative     | Re-skinning an existing product with minor UI changes                   |
+| 26–50       | Incremental    | Improves efficiency by a small margin; solves a known problem           |
+| 51–75       | Disruptive     | Challenges the status quo; introduces a new workflow or cost structure  |
+| 76–100      | Transformative | Creates an entirely new ecosystem; solves previously unsolvable problems |
+
+**`dimension_scores` — `DimensionScores` schema**
+
+| Field                       | Type | Range | Description                                              |
+| --------------------------- | ---- | ----- | -------------------------------------------------------- |
+| `technical_originality`     | int  | 0–30  | Novelty of the technical approach                        |
+| `problem_solution_fit`      | int  | 0–30  | How well the problem is addressed                        |
+| `user_operational_impact`   | int  | 0–20  | Ease of use and integration                              |
+| `scalability_future_proofing` | int | 0–20  | Adaptability across contexts                             |
 
 **`closest_matches[]` — `ClosestMatch` schema**
 
-| Field        | Type           | Description                           |
-| ------------ | -------------- | ------------------------------------- |
-| `id`         | string         | Internal ID of the matched project    |
-| `title`      | string         | Project title                         |
-| `department` | string or null | Department                            |
-| `tags`       | string[]       | Keywords/tags                         |
-| `similarity` | float          | Semantic similarity score (0–1)       |
+| Field        | Type     | Description                           |
+| ------------ | -------- | ------------------------------------- |
+| `id`         | string   | Internal ID of the matched project    |
+| `title`      | string   | Project title                         |
+| `tags`       | string[] | Keywords/tags                         |
+| `similarity` | float    | Semantic similarity score (0–1)       |
 
 **Example request:**
 
@@ -159,7 +167,6 @@ Evaluate the novelty of a project title and description against the existing kno
 {
   "title": "AI-powered crop disease detection using drone imagery",
   "description": "This project uses convolutional neural networks on multispectral drone imagery to detect early-stage fungal infections in maize crops.",
-  "department": "Computer Science",
   "tags": ["deep learning", "agriculture", "drones"]
 }
 ```
@@ -169,31 +176,38 @@ Evaluate the novelty of a project title and description against the existing kno
 ```json
 {
   "novelty_score": 72.4,
-  "level": "High novelty",
+  "level": "Disruptive",
+  "dimension_scores": {
+    "technical_originality": 22,
+    "problem_solution_fit": 18,
+    "user_operational_impact": 15,
+    "scalability_future_proofing": 17
+  },
   "confidence": 0.85,
   "semantic_similarity": 0.28,
   "semantic_novelty": 0.72,
   "tag_similarity": 0.35,
+  "tag_vector_similarity": 0.28,
   "tag_novelty": 0.65,
   "closest_matches": [
     {
       "id": "proj-042",
       "title": "Plant disease classification using deep learning",
-      "department": "Information Technology",
       "tags": ["deep learning", "plant disease", "classification"],
       "similarity": 0.31
     },
     {
       "id": "proj-107",
       "title": "Drone-based crop health monitoring system",
-      "department": "Agricultural Engineering",
       "tags": ["drones", "crop monitoring", "remote sensing"],
       "similarity": 0.25
     }
   ],
-  "matched_tags": ["deep learning"],
-  "generated_keywords": ["AI", "Crop", "Disease", "Detection", "Drone", "Imaging"],
-  "explanation": "The project shows high novelty. While deep learning in agriculture is known, the specific combination of drones, multispectral imaging, and maize crop disease detection is relatively unique in the knowledge base."
+  "matched_tags": [
+    {"generated_keyword": "deep learning", "matched_tag": "deep learning", "similarity": 0.8}
+  ],
+  "generated_keywords": ["Deep Learning", "Plant Disease", "Drone Imaging", "Multispectral Analysis", "Maize Crop Health"],
+  "explanation": "The project is classified as Disruptive with a score of 72.4/100 and falls into a technical/scientific domain. The closest match is \"Plant disease classification using deep learning\" at 31% similarity (a technical/scientific domain). The weakest dimension is Problem-Solution Fit (18/30). Target a more significant or underserved problem. To improve, narrow the scope to a specific user group, location, technical method, or sub-problem within the same domain."
 }
 ```
 
@@ -205,7 +219,6 @@ curl -X POST http://localhost:8000/novelty \
   -d '{
     "title": "AI-powered crop disease detection using drone imagery",
     "description": "This project uses convolutional neural networks on multispectral drone imagery to detect early-stage fungal infections in maize crops.",
-    "department": "Computer Science",
     "tags": ["deep learning", "agriculture", "drones"]
   }'
 ```
@@ -221,7 +234,6 @@ Upload a PDF to parse and ingest project records into the knowledge base. The PD
 | Field             | Type    | Required | Description                                          |
 | ----------------- | ------- | -------- | ---------------------------------------------------- |
 | `file`            | file    | **Yes**  | PDF file containing project records                  |
-| `department`      | string  | No       | Default department assigned to all extracted records |
 | `force_reprocess` | boolean | No       | Reprocess even if file hash matches a previous upload (default `false`) |
 
 **Notes:**
@@ -264,7 +276,6 @@ Upload a PDF to parse and ingest project records into the knowledge base. The PD
 ```bash
 curl -X POST http://localhost:8000/novelty/ingest-pdf \
   -F "file=@projects_2024.pdf" \
-  -F "department=Computer Science" \
   -F "force_reprocess=true"
 ```
 
@@ -280,7 +291,6 @@ Search for similar projects by title and keywords. Useful for quick similarity l
 | ------------ | ------ | -------- | ------- | ----------------------------------------- |
 | `title`      | string | **Yes**  | —       | Project title to search for               |
 | `keywords`   | string | No       | (title) | Keywords (space-separated); falls back to auto-extracted keywords from title |
-| `department` | string | No       | —       | Filter results to a specific department   |
 | `top_k`      | int    | No       | `5`     | Number of results to return               |
 
 **Response** — `ProjectSearchResponse`
@@ -297,14 +307,13 @@ Search for similar projects by title and keywords. Useful for quick similarity l
 
 **`closest_matches[]` — `ProjectSearchResult` schema**
 
-| Field             | Type           | Description                               |
-| ----------------- | -------------- | ----------------------------------------- |
-| `id`              | string         | Internal ID                               |
-| `title`           | string         | Project title                             |
-| `keywords`        | string[]       | Project keywords/tags                     |
-| `department`      | string or null | Department                                |
-| `similarity`      | float          | Semantic similarity score (0–1)           |
-| `keyword_overlap` | float          | Fraction of input keywords that matched   |
+| Field             | Type     | Description                               |
+| ----------------- | -------- | ----------------------------------------- |
+| `id`              | string   | Internal ID                               |
+| `title`           | string   | Project title                             |
+| `keywords`        | string[] | Project keywords/tags                     |
+| `similarity`      | float    | Semantic similarity score (0–1)           |
+| `keyword_overlap` | float    | Fraction of input keywords that matched   |
 
 **Risk level & recommendation mapping:**
 
@@ -332,7 +341,6 @@ GET /novelty/search?title=Blockchain%20voting&keywords=blockchain%20voting%20sec
       "id": "abc-123",
       "title": "Blockchain-based e-voting system",
       "keywords": ["blockchain", "e-voting", "security"],
-      "department": "Computer Science",
       "similarity": 0.89,
       "keyword_overlap": 1.0
     },
@@ -340,7 +348,6 @@ GET /novelty/search?title=Blockchain%20voting&keywords=blockchain%20voting%20sec
       "id": "def-456",
       "title": "Secure online voting platform",
       "keywords": ["voting", "security", "web"],
-      "department": "Information Technology",
       "similarity": 0.62,
       "keyword_overlap": 0.67
     }
@@ -363,10 +370,13 @@ curl "http://localhost:8000/novelty/search?title=Blockchain+voting&keywords=bloc
 | ----------------------- | --------------------------------- | ---------------------------------------- |
 | `PingResponse`          | `GET /ping`                       | Health check status                      |
 | `ChatRequest`           | `POST /chat`                      | User message + project context           |
-| `ChatResponse`          | `POST /chat`                      | Litmus Guide assistant reply             |
+| `ChatResponse`          | `POST /chat`                      | AI assistant reply                       |
 | `NoveltyRequest`        | `POST /novelty`                   | Full novelty evaluation input            |
 | `NoveltyResponse`       | `POST /novelty`                   | Full novelty evaluation result           |
+| `DimensionScores`       | (embedded in `NoveltyResponse`)   | 4-dimension innovation breakdown         |
 | `ClosestMatch`          | (embedded in `NoveltyResponse`)   | Single similar project match             |
+| `MatchedTag`            | (embedded in `NoveltyResponse`)   | Matched keyword with similarity          |
+| `KeywordBreakdown`      | (embedded in `NoveltyResponse`)   | Per-keyword scoring breakdown            |
 | `IngestPDFResponse`     | `POST /novelty/ingest-pdf`        | PDF ingestion stats                      |
 | `ProjectSearchResult`   | (embedded in `ProjectSearchResponse`) | Match from search endpoint           |
 | `ProjectSearchResponse` | `GET /novelty/search`             | Quick search result                      |
@@ -407,38 +417,81 @@ curl "http://localhost:8000/novelty/search?title=Blockchain+voting&keywords=bloc
 | ------------- | --------------------- | -------- | ------------------------------ |
 | `title`       | `string`              | —        | Project title **(required)**   |
 | `description` | `string`              | —        | Project description **(required)** |
-| `department`  | `string \| None`      | `null`   | Department / academic unit     |
 | `tags`        | `list[string] \| None`| `null`   | User-provided tags             |
 
 ---
 
 #### `NoveltyResponse`
 
-| Field                | Type              | Description                                       |
-| -------------------- | ----------------- | ------------------------------------------------- |
-| `novelty_score`      | `float`           | Overall score 0–100                               |
-| `level`              | `string`          | `"Very low novelty"` / `"Low novelty"` / `"Moderate novelty"` / `"High novelty"` / `"Very high novelty"` |
-| `confidence`         | `float`           | Confidence in score (0–1)                         |
-| `semantic_similarity`| `float`           | Semantic similarity to nearest match (0–1)        |
-| `semantic_novelty`   | `float`           | 1 − `semantic_similarity`                         |
-| `tag_similarity`     | `float`           | Tag overlap with existing records (0–1)           |
-| `tag_novelty`        | `float`           | 1 − `tag_similarity`                              |
-| `closest_matches`    | `list[ClosestMatch]` | Top similar projects                            |
-| `matched_tags`       | `list[string]`    | Tags that matched existing records                |
-| `generated_keywords` | `list[string]`    | AI-extracted keywords                             |
-| `explanation`        | `string`          | Human-readable explanation                        |
+| Field                  | Type                     | Description                                            |
+| ---------------------- | ------------------------ | ------------------------------------------------------ |
+| `novelty_score`        | `float`                  | Overall score 0–100                                    |
+| `level`                | `string`                 | `"Derivative"` / `"Incremental"` / `"Disruptive"` / `"Transformative"` |
+| `dimension_scores`     | `DimensionScores \| None`| Breakdown across 4 innovation dimensions                |
+| `confidence`           | `float`                  | Confidence in score (0–1)                              |
+| `semantic_similarity`  | `float`                  | Semantic similarity to nearest match (0–1)             |
+| `semantic_novelty`     | `float`                  | 1 − `semantic_similarity`                              |
+| `tag_similarity`       | `float`                  | Combined fuzzy + vector tag overlap (0–1)              |
+| `tag_vector_similarity`| `float`                  | Vector-based tag similarity component (0–1)            |
+| `tag_novelty`          | `float`                  | 1 − `tag_similarity`                                   |
+| `closest_matches`      | `list[ClosestMatch]`     | Top similar projects                                   |
+| `matched_tags`         | `list[MatchedTag]`       | Tags that matched with similarity scores               |
+| `generated_keywords`   | `list[string]`           | AI-extracted keywords                                  |
+| `keyword_breakdown`    | `list[KeywordBreakdown]` | Per-keyword breakdown with scores                      |
+| `explanation`          | `string`                 | Human-readable explanation                             |
+
+---
+
+#### `DimensionScores`
+
+| Field                        | Type    | Range | Description                              |
+| ---------------------------- | ------- | ----- | ---------------------------------------- |
+| `technical_originality`      | `int`   | 0–30  | Novelty of the technical approach        |
+| `problem_solution_fit`       | `int`   | 0–30  | How well the problem is addressed        |
+| `user_operational_impact`    | `int`   | 0–20  | Ease of use and integration              |
+| `scalability_future_proofing`| `int`   | 0–20  | Adaptability across contexts             |
 
 ---
 
 #### `ClosestMatch`
 
-| Field        | Type                  | Description                     |
-| ------------ | --------------------- | ------------------------------- |
-| `id`         | `string`              | Internal project ID             |
-| `title`      | `string`              | Project title                   |
-| `department` | `string \| None`      | Department                      |
-| `tags`       | `list[string]`        | Project tags                    |
-| `similarity` | `float`               | Semantic similarity score (0–1) |
+| Field        | Type            | Description                     |
+| ------------ | --------------- | ------------------------------- |
+| `id`         | `string`        | Internal project ID             |
+| `title`      | `string`        | Project title                   |
+| `tags`       | `list[string]`  | Project tags                    |
+| `similarity` | `float`         | Semantic similarity score (0–1) |
+
+---
+
+#### `MatchedTag`
+
+| Field               | Type                  | Description                          |
+| ------------------- | --------------------- | ------------------------------------ |
+| `generated_keyword` | `string`              | The input keyword that matched       |
+| `matched_tag`       | `string \| None`      | The DB tag it matched to             |
+| `similarity`        | `float`               | Fuzzy match similarity score (0–1)   |
+
+---
+
+#### `KeywordBreakdown`
+
+| Field                    | Type                  | Description                                      |
+| ------------------------ | --------------------- | ------------------------------------------------ |
+| `keyword`                | `string`              | The keyword being analyzed                       |
+| `category`               | `string`              | `"generic"` / `"context"` / `"technical"` / `"core"` |
+| `weight`                 | `float`               | Weight tier: 0.1 / 0.3 / 0.8 / 1.0               |
+| `tag_frequency_popularity`| `float`              | How common this tag is in the DB (0–1)            |
+| `match_quality`          | `float`               | Fuzzy match quality score (0–1)                  |
+| `match_count`            | `int`                 | Estimated number of DB matches                   |
+| `specificity_score`      | `float`               | Token-level specificity (0–1)                    |
+| `fuzzy_score`            | `float`               | Raw fuzzy match score against best DB tag        |
+| `vector_score`           | `float`               | Cosine similarity to matched keyword embeddings  |
+| `combined_similarity`    | `float`               | 0.5 × fuzzy + 0.5 × vector                       |
+| `matched_tag`            | `string \| None`      | Best matching DB tag                             |
+| `matched_tag_similarity` | `float`               | Similarity to the matched tag                    |
+| `novelty`                | `float`               | 1 − `combined_similarity`                        |
+| `similarity`             | `float`               | Deprecated alias for fuzzy similarity            |
 
 ---
 
@@ -460,14 +513,13 @@ curl "http://localhost:8000/novelty/search?title=Blockchain+voting&keywords=bloc
 
 #### `ProjectSearchResult`
 
-| Field             | Type                  | Description                               |
-| ----------------- | --------------------- | ----------------------------------------- |
-| `id`              | `string`              | Internal project ID                       |
-| `title`           | `string`              | Project title                             |
-| `keywords`        | `list[string]`        | Project tags / keywords                   |
-| `department`      | `string \| None`      | Department                                |
-| `similarity`      | `float`               | Semantic similarity to query (0–1)        |
-| `keyword_overlap` | `float`               | Fraction of input keywords matched (0–1)  |
+| Field             | Type            | Description                               |
+| ----------------- | --------------- | ----------------------------------------- |
+| `id`              | `string`        | Internal project ID                       |
+| `title`           | `string`        | Project title                             |
+| `keywords`        | `list[string]`  | Project tags / keywords                   |
+| `similarity`      | `float`         | Semantic similarity to query (0–1)        |
+| `keyword_overlap` | `float`         | Fraction of input keywords matched (0–1)  |
 
 ---
 
@@ -512,7 +564,7 @@ There is **no rate limiting** currently implemented. The API is intended for int
 
 ## Client Integration Tips
 
-- **Novelty score (0–100)** — Higher means more novel. A score of 70+ is considered highly novel.
+- **Novelty score (0–100)** — Higher means more novel. Scores map to: Derivative (0–25), Incremental (26–50), Disruptive (51–75), Transformative (76–100). A score of 70+ is in the Disruptive range.
 - **Chat context** — Pass the `score_or_result` and `matches_or_popularity` fields into `POST /chat` so the Litmus Guide can give contextual advice.
 - **Search vs. Evaluate** — Use `GET /novelty/search` for lightweight lookups, `POST /novelty` for the full scored evaluation with AI-generated keywords and explanation.
 - **PDF ingestion** — Before evaluating, make sure your knowledge base is populated via `POST /novelty/ingest-pdf`. The endpoint handles deduplication by file hash.

@@ -1,5 +1,7 @@
 import math
 
+from utils.keyword_weights import keyword_weight
+
 
 class Algorithm:
     """Provides scoring functions for novelty and popularity calculations."""
@@ -8,68 +10,64 @@ class Algorithm:
         """Initialise the Algorithm utility."""
         pass
 
-    def popularity(self, matched_tags, nth_tags) -> float:
+    def popularity(self, matched_tags: int, total_tags: int) -> float:
         """Calculate the popularity ratio between matched tags and total tags.
 
         Args:
             matched_tags: Number of matched tags.
-            nth_tags: Total number of tags.
+            total_tags: Total number of tags.
 
         Returns:
             The popularity ratio, or 0.0 on division by zero.
         """
         try:
-            return matched_tags / nth_tags
+            return matched_tags / total_tags
         except ZeroDivisionError:
             return 0.0
 
-    def tagScore(self, n_tags, n_matches, nth_popularity) -> float:
-        """Calculate a tag-level novelty score based on popularity and match count.
+    def tagScore(self, n_matches: int, total_in_db: int) -> float:
+        if total_in_db <= 0 or n_matches <= 0:
+            return 1.0
+        if n_matches >= total_in_db:
+            return 0.0
+        adj_n = max(0, n_matches - 1)
+        adj_total = max(1, total_in_db - 1)
+        rarity = 1.0 - (adj_n / adj_total)
+        return round(rarity, 4)
+
+    def weighted_tagScore(
+        self,
+        n_matches: int,
+        total_in_db: int,
+        tag: str = "",
+    ) -> float:
+        """Calculate a weighted tag novelty score incorporating keyword importance.
 
         Args:
-            n_tags: Number of tags.
-            n_matches: Number of matches.
-            nth_popularity: Popularity value for the tag.
+            n_matches: Number of DB projects containing this tag.
+            total_in_db: Total number of projects in the DB.
+            tag: The tag string used to look up its weight tier.
 
         Returns:
-            The tag novelty score, or 0.0 on invalid input.
+            Weighted novelty score in [0.0, 1.0].
         """
-        try:
-            alpha: float = nth_popularity / n_tags
-            epsilon: float = math.log2(alpha)
-            novelty: float = epsilon / n_matches
-            return novelty
-        except (ZeroDivisionError, ValueError):
-            return 0.0
+        rarity = self.tagScore(n_matches, total_in_db)
+        weight = keyword_weight(tag) if tag else 1.0
+        return round(rarity * weight, 4)
 
     def averageTagScore(
         self,
-        set_n_tag: list[tuple[str, int]],
-        set_n_matches: list[tuple[str, int]],
-        set_nth_popularity: list[tuple[str, float]],
+        scores: list[float],
     ) -> float:
-        """Compute the average tag novelty score across multiple tag sets.
+        """Compute the average of tag-level scores.
 
         Args:
-            set_n_tag: List of (tag, count) tuples.
-            set_n_matches: List of (tag, match_count) tuples.
-            set_nth_popularity: List of (tag, popularity) tuples.
+            scores: List of individual tag scores.
 
         Returns:
-            The average tag score, or 0.0 if no scores are produced.
-
-        Raises:
-            RuntimeError: If the calculation fails.
+            The average score, or 0.0 if the list is empty.
         """
-        try:
-            scores = []
-            for (_, n_tags), (_, n_matches), (_, popularity) in zip(
-                set_n_tag, set_n_matches, set_nth_popularity
-            ):
-                scores.append(self.tagScore(n_tags, n_matches, popularity))
-            return sum(scores) / len(scores) if scores else 0.0
-        except Exception as e:
-            raise RuntimeError(f"Failed to average tag scores: {e}")
+        return sum(scores) / len(scores) if scores else 0.0
 
     def similarityNovelty(self, similarity: float) -> float:
         """Convert a similarity score into a novelty value.
@@ -78,17 +76,10 @@ class Algorithm:
             similarity: The similarity score (0.0 to 1.0).
 
         Returns:
-            The inverse of similarity, or infinity if similarity is 0.
-
-        Raises:
-            RuntimeError: If the computation fails.
+            Novelty as 1 - similarity, clamped to [0, 1].
         """
-        try:
-            if similarity == 0:
-                return float("inf")
-            return 1 / similarity
-        except Exception as e:
-            raise RuntimeError(f"Failed to compute similarity novelty: {e}")
+        s = max(0.0, min(1.0, similarity))
+        return round(1.0 - s, 4)
 
     def noveltyScore(self, *scores: float) -> float:
         """Compute the average novelty score from one or more score values.

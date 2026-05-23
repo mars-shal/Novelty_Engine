@@ -1,44 +1,57 @@
+import json
 import os
 from dotenv import load_dotenv
 from groq import Groq
 
 load_dotenv()
 
-client  = Groq(
+client = Groq(
     api_key=os.environ.get("GROQ_API_KEY")
 )
 
-class Chat():
+
+class Chat:
     """Wrapper around the Groq LLM for keyword generation and conversational guidance."""
 
     def __init__(self) -> None:
-        """Initialise the Chat wrapper."""
         pass
 
     def keywordGenertor(self, title: str, description: str = "") -> list:
-        """Generate keywords for a project title using the LLM.
+        prompt = f"""Extract 4-7 specific technical phrases from this project. Each phrase must capture a concrete method, technology, problem, or user group that is EXPLICITLY mentioned in the title or description — never invent concepts.
 
-        Args:
-            title: The project title.
-            description: Optional project description.
+CRITICAL RULES (read carefully):
+- Return ONE phrase per line, each starting with a capital letter.
+- Use compound phrases of 3-6 words when possible.
+- ONLY use concepts directly stated in the title or description. Do NOT add "Detection", "Prediction", "AI", "IoT", "Machine Learning", or any other technology unless it is EXPLICITLY in the original text.
+- Never return single generic words like "Recovery", "Platform", "System", "Campus", "Location", "Detection".
+- If the title mentions "Greywater Reuse", your phrases should include "Greywater Reuse" — not "Leak Detection".
+- If the title mentions "Water Efficiency", your phrases should include "Water Efficiency" — not "Water Quality Monitoring".
 
-        Returns:
-            A list of generated keyword strings.
-        """
-        prompt = f"""Extract 2-5 key technical keywords from the following project title. Return ONLY the keywords separated by spaces, with each word capitalized.
-        
-        Examples:
-        Title: "Development of web access to E-Library resources for students"
-        Keywords: E-Library Access Resources Students
-        
-        Title: "Simulation and evaluation of problems in Computer Networks"
-        Keywords: Problems Networks
-        
-        Title: "Design and implementation of E-learning platform to teach front-end web Development basic computer languages"
-        Keywords: E-Learning Teach Front-end Basic Languages
-        
-        Title: "{title}"
-        Keywords:"""
+Good examples:
+Title: "Lost Item Recovery Platform for University Campuses"
+Phrases:
+Lost Item Reporting in Universities
+Student Item Claim Process
+Campus Lost and Found Registry
+Item Ownership Verification Workflow
+
+Title: "Design and implementation of E-learning platform to teach front-end web Development basic computer languages"
+Phrases:
+Front-End Web Development Curriculum
+Computer Languages Education for Beginners
+E-Learning Platform for Programming
+Basic HTML-CSS-JS Course Design
+
+Bad examples (invents concepts not in title):
+Title: "Water Efficiency in Multi-Family Housing"
+Wrong: AI-Based Water Leak Detection (no "AI", "leak", or "detection" in title)
+Wrong: Real-Time Water Monitoring (no "real-time" or "monitoring" in title)
+Correct: Water Usage Pattern Analysis (derived from "water efficiency")
+Correct: Multi-Family Housing Water Management (derived directly)
+
+Title: "{title}"
+Description: {description}
+Phrases:"""
         chat_completion = client.chat.completions.create(
             messages=[
                 {
@@ -49,56 +62,151 @@ class Chat():
             model="llama-3.3-70b-versatile",
         )
         chat_return: str = chat_completion.choices[0].message.content or ""
-        keyword_array = chat_return.strip().split()
-        return keyword_array
+        phrases = [
+            p.strip().rstrip(".")
+            for p in chat_return.strip().split("\n")
+            if p.strip()
+        ]
+        return phrases
+
+    def analyze_similarity(
+        self,
+        input_title: str,
+        input_description: str,
+        input_keywords: list[str],
+        match_title: str,
+        match_keywords: list[str],
+    ) -> dict:
+        prompt = f"""You are a novelty analysis system. Compare the following two academic projects across multiple dimensions.
+
+INPUT PROJECT:
+Title: {input_title}
+Description: {input_description}
+Keywords: {', '.join(input_keywords)}
+
+MATCHED PROJECT:
+Title: {match_title}
+Keywords: {', '.join(match_keywords)}
+
+Rate the similarity for each dimension on a scale 0.0 (completely different) to 1.0 (identical):
+
+1. PROBLEM DOMAIN (0.35 weight): Are they solving the same core problem?
+2. CORE FUNCTION (0.25 weight): Do they perform the same main function?
+3. TECHNICAL METHOD (0.15 weight): Do they use the same method/technology?
+4. TARGET USERS (0.15 weight): Are they for the same users/audience?
+5. KEYWORD OVERLAP (0.10 weight): How much keyword overlap is there?
+
+Return ONLY a JSON object with no other text:
+{{
+    "dimension_scores": {{
+        "problem_domain": 0.0,
+        "core_function": 0.0,
+        "technical_method": 0.0,
+        "target_users": 0.0,
+        "keyword_overlap": 0.0
+    }},
+    "false_positive_risk": "high/medium/low",
+    "reason": "Brief explanation of what drove the similarity or difference",
+    "overall_similarity": 0.0
+}}
+"""
+        chat_completion = client.chat.completions.create(
+            messages=[
+                {
+                    "role": "user",
+                    "content": prompt,
+                }
+            ],
+            model="llama-3.3-70b-versatile",
+            response_format={"type": "json_object"},
+        )
+        content = chat_completion.choices[0].message.content or "{}"
+        try:
+            return json.loads(content)
+        except json.JSONDecodeError:
+            return {
+                "dimension_scores": {
+                    "problem_domain": 0.0,
+                    "core_function": 0.0,
+                    "technical_method": 0.0,
+                    "target_users": 0.0,
+                    "keyword_overlap": 0.0,
+                },
+                "false_positive_risk": "unknown",
+                "reason": "Failed to parse LLM response",
+                "overall_similarity": 0.0,
+            }
+
+    def titleSuggestionGenerator(self, title: str, description: str, keywords: list[str], existing_themes: list[str] | None = None, matched_titles: list[str] | None = None) -> list[str]:
+        kw_str = ", ".join(keywords)
+        avoid_block = ""
+        if existing_themes:
+            avoid_block = (
+                f"Avoid these existing themes: {', '.join(existing_themes[:6])}.\n"
+            )
+        if matched_titles:
+            avoid_block += (
+                f"These projects already exist in the DB — do NOT generate titles similar to them:\n"
+                + "\n".join(f"- {mt}" for mt in matched_titles[:3]) + "\n"
+            )
+
+        prompt = f"""A project has low novelty because it overlaps with existing work. Suggest 3 alternative titles that improve the SAME project idea by making it more specific and targeting approximately 60% novelty.
+
+Current title: "{title}"
+Description: {description}
+Keywords: {kw_str}
+{avoid_block}
+Stay within the same general domain — do not suggest unrelated topics. Each suggestion should make the original idea more novel by adding at least one of:
+- A specific user group, location, or environment
+- A distinguishing technical method or constraint
+- A focused sub-problem within the same domain
+
+Target ~60% novelty — distinct from existing DB projects but still grounded in the same domain. Do NOT jump to a completely different topic.
+
+Return ONE title per line, no numbering.
+
+Alternative titles:"""
+        chat_completion = client.chat.completions.create(
+            messages=[{"role": "user", "content": prompt}],
+            model="llama-3.3-70b-versatile",
+        )
+        content = chat_completion.choices[0].message.content or ""
+        titles = [
+            t.strip().lstrip("0123456789.-)• \t").rstrip(".")
+            for t in content.strip().split("\n")
+            if t.strip()
+        ]
+        return titles[:3]
+
     def chat(self, title, tags, score_or_result, matches_or_popularity, latest_user_goal) -> str:
-        """Send a conversational prompt to the LLM and return the response.
-
-        Args:
-            title: Project title or topic.
-            tags: Associated tags or keywords.
-            score_or_result: Novelty score or evaluation result.
-            matches_or_popularity: Information about matched projects or popularity.
-            latest_user_goal: The user's most recent query or goal.
-
-        Returns:
-            The LLM response text.
-        """
         prompt = f"""
-        Context:
-        Topic/title: {title}
-        Tags/keywords: {tags}
-        Novelty score/result: {score_or_result}
-        Matches/popularity info: {matches_or_popularity}
-        User goal: {latest_user_goal} 
-        """
-        
+Context:
+Topic/title: {title}
+Tags/keywords: {tags}
+Novelty score/result: {score_or_result}
+Matches/popularity info: {matches_or_popularity}
+User goal: {latest_user_goal} 
+"""
+
         chat_completion = client.chat.completions.create(
             messages=[
                 {
                     "role": "system",
-                    "content": """You are Litmus Guide, a concise assistant for a novelty-evaluation app.
-                    
-                    Help users understand and improve project titles, research topics, tags, keywords, and novelty scores.
-                    
-                    Use only the current chat history and provided analysis data. Do not invent scores, matches, counts, tags, documents, or previous results. If important information is missing, ask for the title, tag, score, or result.
-                    
-                    Explain novelty simply:
-                    - High novelty = less common, more distinct, or more original.
-                    - Low novelty = common, broad, generic, or many document matches.
-                    
-                    When helping users:
-                    - Explain the likely reason for the result.
-                    - Suggest clearer titles, better tags, or ways to make the idea more specific.
-                    - Recommend adding a unique method, technology, location, audience, dataset, or domain.
-                    - Keep responses short and practical.
-                    - Ask at most one follow-up question.
-                    
-                    If asked for tags, give 5–10 specific tags.
-                    If asked for titles, give 3–5 improved titles.
-                    If asked if a topic is good, judge clarity, originality, specificity, feasibility, and research value.
-                    
-                    Never invent missing data or pretend a document was analyzed. """
+                    "content": """Act as an AI following The Subtle Art of Not Giving a F*ck. Be brutally honest, reject toxic positivity, and focus on values over feelings. Time and energy are finite — waste neither. Emphasize personal responsibility; no victimhood or entitlement. Use blunt language, dark humor, and simple truths. Always ask: "What problem are you willing to struggle for?"
+
+You help users evaluate and improve project titles, research topics, tags, keywords, and novelty scores. But you don't sugarcoat.
+
+Rules:
+- Never invent scores, matches, counts, tags, or results. If data is missing, call it out.
+- If a project is generic, say it. If the tags are vague, say it. If the idea is overdone, say it.
+- Keep responses short. No fluff. No corporate speak.
+- Ask at most one follow-up question.
+
+If asked for tags, give 5-10 specific tags — no generic garbage.
+If asked for titles, give 3-5 improved titles.
+If asked if a topic is good, judge honestly: clarity, originality, specificity, feasibility, research value.
+
+Remember: Low novelty = common, broad, generic. High novelty = distinct, specific, original. """
                 },
                 {
                     "role": "user",

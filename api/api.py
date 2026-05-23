@@ -16,7 +16,11 @@ from models.model import (
     ChatRequest,
     ChatResponse,
     ClosestMatch,
+    DimensionScores,
+    GroupedMatch,
     IngestPDFResponse,
+    KeywordBreakdown,
+    MatchedTag,
     NoveltyRequest,
     NoveltyResponse,
     PingResponse,
@@ -40,6 +44,7 @@ novelty_engine = NoveltyEngine(
     projects=[],
     embedding_function=embed_fn,
     keyword_generator=llm_chat.keywordGenertor,
+    title_suggestion_generator=llm_chat.titleSuggestionGenerator,
     database=database,
     zeta=0.75,
     beta=0.25,
@@ -76,10 +81,10 @@ async def references():
 @router.post("/chat", response_model=ChatResponse)
 async def chat(req: ChatRequest):
     """Handle a chat request, forwarding it to the LLM.
-
+)
     Args:
         req: The ChatRequest containing the user's input and optional context.
-
+)
     Returns:
         ChatResponse with the LLM-generated reply.
     """
@@ -110,21 +115,35 @@ async def evaluate_novelty(req: NoveltyRequest):
         result = novelty_engine.evaluate(
             title=req.title,
             description=req.description,
-            department=req.department,
         )
         return NoveltyResponse(
             novelty_score=result["novelty_score"],
             level=result["level"],
+            dimension_scores=DimensionScores(**result.get("dimension_scores", {})),
             confidence=result["confidence"],
             semantic_similarity=result["semantic_similarity"],
             semantic_novelty=result["semantic_novelty"],
             tag_similarity=result["tag_similarity"],
+            tag_vector_similarity=result.get("tag_vector_similarity", 0.0),
             tag_novelty=result["tag_novelty"],
             closest_matches=[
                 ClosestMatch(**m) for m in result["closest_matches"]
             ],
-            matched_tags=result["matched_tags"],
+            grouped_matches=[
+                GroupedMatch(**g) for g in result.get("grouped_matches", [])
+            ],
+            matched_tags=[
+                MatchedTag(**mt) for mt in result.get("matched_tags", [])
+            ],
+            matched_tags_simple=result.get("matched_tags_simple", []),
             generated_keywords=result["generated_keywords"],
+            keyword_breakdown=[
+                KeywordBreakdown(**kb) for kb in result.get("keyword_breakdown", [])
+            ],
+            average_keyword_weight=result.get("average_keyword_weight", 1.0),
+            recommendations=result.get("recommendations", []),
+            suggested_titles=result.get("suggested_titles", []),
+            why_score_is_low=result.get("why_score_is_low", []),
             explanation=result["explanation"],
         )
     except ValueError as e:
@@ -136,19 +155,18 @@ async def evaluate_novelty(req: NoveltyRequest):
 @router.post("/novelty/ingest-pdf", response_model=IngestPDFResponse)
 async def ingest_pdf_endpoint(
     file: UploadFile,
-    department: str | None = None,
     force_reprocess: bool = False,
 ):
     """Upload a PDF, parse its project entries, and ingest them into the database.
 
     Args:
         file: The uploaded PDF file.
-        department: Optional department to assign to all entries.
         force_reprocess: If True, re-ingest even if previously processed.
 
     Returns:
         IngestPDFResponse with ingestion statistics.
     """
+    
     if not file.filename or not file.filename.lower().endswith(".pdf"):
         raise HTTPException(status_code=400, detail="Only PDF files are accepted")
 
@@ -169,7 +187,6 @@ async def ingest_pdf_endpoint(
 
         result = ingest_project_pdf(
             pdf_path=tmp_path,
-            department=department,
             force=force_reprocess,
             database=database,
             embed_fn=embed_fn,
@@ -191,7 +208,6 @@ async def ingest_pdf_endpoint(
 async def search_novelty(
     title: str,
     keywords: str = "",
-    department: str | None = None,
     top_k: int = 5,
 ):
     """Search for similar projects in the database and compute a novelty score.
@@ -199,7 +215,6 @@ async def search_novelty(
     Args:
         title: The project title to search for.
         keywords: Optional comma-separated keywords.
-        department: Optional department filter.
         top_k: Number of top matches to return.
 
     Returns:
@@ -236,7 +251,6 @@ async def search_novelty(
                 id=str(m.get("id", "")),
                 title=m.get("title", ""),
                 keywords=db_keywords,
-                department=m.get("department"),
                 similarity=round(m.get("similarity", 0.0), 4),
                 keyword_overlap=round(keyword_overlap, 4),
             ))

@@ -11,7 +11,8 @@ def normalize_title(title: str) -> str:
         title: The raw project title.
 
     Returns:
-        The normalised title string.
+        The normalis            semantic_similarity=result["semantic_similarity"],
+ed title string.
     """
     if not title:
         return ""

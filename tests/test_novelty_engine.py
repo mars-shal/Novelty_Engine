@@ -36,16 +36,18 @@ class TestCosineSimilarity:
 
 class TestGetNoveltyLevel:
     @pytest.mark.parametrize("score,expected", [
-        (0, "Very low novelty"),
-        (20, "Very low novelty"),
-        (21, "Low novelty"),
-        (40, "Low novelty"),
-        (41, "Moderate novelty"),
-        (60, "Moderate novelty"),
-        (61, "High novelty"),
-        (80, "High novelty"),
-        (81, "Very high novelty"),
-        (100, "Very high novelty"),
+        (0, "Derivative"),
+        (20, "Derivative"),
+        (25, "Derivative"),
+        (26, "Incremental"),
+        (40, "Incremental"),
+        (50, "Incremental"),
+        (51, "Disruptive"),
+        (60, "Disruptive"),
+        (75, "Disruptive"),
+        (76, "Transformative"),
+        (90, "Transformative"),
+        (100, "Transformative"),
     ])
     def test_boundaries(self, score, expected):
         assert NoveltyEngine._get_novelty_level(score) == expected
@@ -56,26 +58,13 @@ class TestBuildProjectText:
         result = NoveltyEngine.build_project_text("My Project", "A description")
         assert result == "My Project. A description"
 
-    def test_with_department(self):
-        result = NoveltyEngine.build_project_text("My Project", "A description", department="CS")
-        assert "Department: CS" in result
-
     def test_with_tags(self):
         result = NoveltyEngine.build_project_text("My Project", "A description", tags=["AI", "ML"])
         assert "Keywords: AI, ML" in result
 
-    def test_all_fields(self):
-        result = NoveltyEngine.build_project_text("My Project", "A description", department="CS", tags=["AI"])
-        assert "Department: CS" in result
-        assert "Keywords: AI" in result
-
     def test_no_optional_fields(self):
         result = NoveltyEngine.build_project_text("Title", "")
         assert result == "Title. "
-
-    def test_none_department(self):
-        result = NoveltyEngine.build_project_text("Title", "Desc", department=None)
-        assert "Department:" not in result
 
     def test_empty_tags(self):
         result = NoveltyEngine.build_project_text("Title", "Desc", tags=[])
@@ -112,8 +101,8 @@ class TestCalculateSemanticNovelty:
 
     def test_populated_matches(self, engine):
         matches = [
-            SearchResult(id="1", title="A", department=None, tags=[], similarity=0.8),
-            SearchResult(id="2", title="B", department=None, tags=[], similarity=0.6),
+            SearchResult(id="1", title="A", tags=[], similarity=0.8),
+            SearchResult(id="2", title="B", tags=[], similarity=0.6),
         ]
         sim, nov = engine.calculate_semantic_novelty(matches)
         assert 0 < sim < 1
@@ -123,30 +112,36 @@ class TestCalculateSemanticNovelty:
 
 class TestCalculateTagSimilarity:
     def test_empty_input_tags(self, engine):
-        sim, matched = engine.calculate_tag_similarity([], [])
+        sim, matched, breakdown, vec_sim = engine.calculate_tag_similarity([], [])
         assert sim == 0.0
         assert matched == []
+        assert breakdown == []
+        assert vec_sim == 0.0
 
     def test_empty_matches(self, engine):
-        sim, matched = engine.calculate_tag_similarity(["AI"], [])
+        sim, matched, breakdown, vec_sim = engine.calculate_tag_similarity(["AI"], [])
         assert sim == 0.0
         assert matched == []
+        assert breakdown == []
+        assert vec_sim == 0.0
 
     def test_exact_match(self, engine):
         matches = [
-            SearchResult(id="1", title="A", department=None, tags=["AI", "ML"], similarity=0.5),
+            SearchResult(id="1", title="A", tags=["AI", "ML"], similarity=0.5),
         ]
-        sim, matched = engine.calculate_tag_similarity(["AI"], matches)
-        assert sim == 1.0
-        assert "AI" in matched
+        sim, matched, breakdown, vec_sim = engine.calculate_tag_similarity(["AI"], matches)
+        assert matched[0]["generated_keyword"] == "AI"
+        assert matched[0]["matched_tag"] == "ai"
+        assert len(breakdown) > 0
+        assert isinstance(breakdown[0]["weight"], float)
 
     def test_no_match(self, engine):
         matches = [
-            SearchResult(id="1", title="A", department=None, tags=["Physics"], similarity=0.5),
+            SearchResult(id="1", title="A", tags=["Physics"], similarity=0.5),
         ]
-        sim, matched = engine.calculate_tag_similarity(["AI"], matches)
-        assert sim == 0.0
+        sim, matched, breakdown, vec_sim = engine.calculate_tag_similarity(["AI"], matches)
         assert matched == []
+        assert isinstance(sim, float)
 
 
 class TestCalculateConfidence:
@@ -160,11 +155,24 @@ class TestCalculateConfidence:
 
     def test_populated_inputs(self, engine):
         matches = [
-            SearchResult(id="1", title="A", department=None, tags=[], similarity=0.8),
-            SearchResult(id="2", title="B", department=None, tags=[], similarity=0.4),
+            SearchResult(id="1", title="A", tags=[], similarity=0.8),
+            SearchResult(id="2", title="B", tags=[], similarity=0.4),
         ]
-        conf = engine.calculate_confidence("Test Title", "A description " * 50, matches)
+        conf = engine.calculate_confidence("Test Title", "A description " * 50, matches, input_tags=[], matched_tag_details=[])
         assert 0 <= conf <= 1
+
+    def test_with_tag_coverage(self, engine):
+        matches = [
+            SearchResult(id="1", title="A", tags=[], similarity=0.8),
+            SearchResult(id="2", title="B", tags=[], similarity=0.4),
+        ]
+        conf = engine.calculate_confidence(
+            "Test Title", "A description " * 50, matches,
+            input_tags=["AI", "ML", "NLP"],
+            matched_tag_details=[{"generated_keyword": "AI"}, {"generated_keyword": "ML"}],
+        )
+        assert 0 <= conf <= 1
+        assert conf > 0
 
 
 class TestGenerateKeywords:
