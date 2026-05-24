@@ -178,7 +178,41 @@ Alternative titles:"""
         ]
         return titles[:3]
 
-    def chat(self, title, tags, score_or_result, matches_or_popularity, latest_user_goal) -> str:
+    @staticmethod
+    def _compact_history(history: str, max_turns: int = 5) -> list[dict]:
+        if not history or not history.strip():
+            return []
+        try:
+            messages = json.loads(history)
+            if not isinstance(messages, list):
+                return []
+        except (json.JSONDecodeError, TypeError):
+            return []
+
+        compacted = []
+        for m in messages:
+            if not isinstance(m, dict) or "role" not in m or "content" not in m:
+                continue
+            compacted.append({"role": m["role"], "content": str(m["content"])})
+
+        if len(compacted) <= max_turns * 2:
+            return compacted
+
+        kept = compacted[:1] if compacted[0]["role"] == "system" else []
+        history_start = 1 if kept else 0
+        recent = compacted[-(max_turns * 2):]
+        middle_count = len(compacted) - history_start - len(recent)
+        if middle_count > 2:
+            kept.append({
+                "role": "system",
+                "content": f"[{middle_count} previous messages omitted]"
+            })
+        kept.extend(recent)
+        return kept
+
+    def chat(self, title, tags, score_or_result, matches_or_popularity, latest_user_goal, history) -> str:
+        compacted_history = self._compact_history(history)
+
         prompt = f"""
 Context:
 Topic/title: {title}
@@ -188,11 +222,10 @@ Matches/popularity info: {matches_or_popularity}
 User goal: {latest_user_goal} 
 """
 
-        chat_completion = client.chat.completions.create(
-            messages=[
-                {
-                    "role": "system",
-                    "content": """Act as an AI following The Subtle Art of Not Giving a F*ck. Be brutally honest, reject toxic positivity, and focus on values over feelings. Time and energy are finite — waste neither. Emphasize personal responsibility; no victimhood or entitlement. Use blunt language, dark humor, and simple truths. Always ask: "What problem are you willing to struggle for?"
+        messages = [
+            {
+                "role": "system",
+                "content": """Act as an AI following The Subtle Art of Not Giving a F*ck. Be brutally honest, reject toxic positivity, and focus on values over feelings. Time and energy are finite — waste neither. Emphasize personal responsibility; no victimhood or entitlement. Use blunt language, dark humor, and simple truths. Always ask: "What problem are you willing to struggle for?"
 
 You help users evaluate and improve project titles, research topics, tags, keywords, and novelty scores. But you don't sugarcoat.
 
@@ -207,12 +240,13 @@ If asked for titles, give 3-5 improved titles.
 If asked if a topic is good, judge honestly: clarity, originality, specificity, feasibility, research value.
 
 Remember: Low novelty = common, broad, generic. High novelty = distinct, specific, original. """
-                },
-                {
-                    "role": "user",
-                    "content": prompt,
-                }
-            ],
+            },
+        ]
+        messages.extend(compacted_history)
+        messages.append({"role": "user", "content": prompt})
+
+        chat_completion = client.chat.completions.create(
+            messages=messages,
             model="llama-3.3-70b-versatile",
         )
         chat_return: str = chat_completion.choices[0].message.content or ""

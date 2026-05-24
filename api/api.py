@@ -95,6 +95,7 @@ async def chat(req: ChatRequest):
             score_or_result=req.score_or_result or "",
             matches_or_popularity=req.matches_or_popularity or "",
             latest_user_goal=req.input or "",
+            history=req.history or ""
         )
         return ChatResponse(response=response)
     except Exception as e:

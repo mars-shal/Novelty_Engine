@@ -7,6 +7,7 @@ class ChatRequest(BaseModel):
     tags: list[str] | None = None
     score_or_result: str | None = None
     matches_or_popularity: str | None = None
+    history: str | None = None
 
 
 class ChatResponse(BaseModel):
