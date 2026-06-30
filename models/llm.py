@@ -150,18 +150,18 @@ Return ONLY a JSON object with no other text:
                 + "\n".join(f"- {mt}" for mt in matched_titles[:3]) + "\n"
             )
 
-        prompt = f"""A project has low novelty because it overlaps with existing work. Suggest 3 alternative titles that improve the SAME project idea by making it more specific and targeting approximately 60% novelty.
+        prompt = f"""A project has low novelty because it overlaps with existing work. Suggest 3 alternative titles that significantly improve the SAME project idea by making it substantially more specific and novel, targeting approximately 70% novelty.
 
 Current title: "{title}"
 Description: {description}
 Keywords: {kw_str}
 {avoid_block}
-Stay within the same general domain — do not suggest unrelated topics. Each suggestion should make the original idea more novel by adding at least one of:
-- A specific user group, location, or environment
-- A distinguishing technical method or constraint
-- A focused sub-problem within the same domain
+Stay within the same general domain — do not suggest unrelated topics. Each suggestion MUST make the original idea substantially more novel by combining at least TWO of:
+- A specific user group, location, or environment (e.g., rural clinics, autistic preschoolers, factory floors)
+- A distinguishing technical method or constraint (e.g., edge computing, transformer models, LoRa, federated learning, YOLOv8)
+- A focused sub-problem within the same domain (e.g., emergency vehicle preemption, dust-induced degradation, low-resource screening)
 
-Target ~60% novelty — distinct from existing DB projects but still grounded in the same domain. Do NOT jump to a completely different topic.
+Target ~70% novelty — substantially distinct from existing DB projects. The title should feel like a genuinely novel contribution, not just a scope tweak. Avoid filler like "Design and Implementation of", "Web-Based", "System" where possible. Be specific, technical, and constrained.
 
 Return ONE title per line, no numbering.
 
