@@ -46,8 +46,8 @@ novelty_engine = NoveltyEngine(
     keyword_generator=llm_chat.keywordGenertor,
     title_suggestion_generator=llm_chat.titleSuggestionGenerator,
     database=database,
-    zeta=0.50,
-    beta=0.50,
+    zeta=0.35,
+    beta=0.65,
     top_k=5,
 )
 

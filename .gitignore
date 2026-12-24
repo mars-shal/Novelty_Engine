@@ -2,3 +2,6 @@ __pycache__/
 .venv/
 .python-version
 *.egg-info/
+
+# Local project source data
+Bells_University_Project_Titles_Authors_Keywords.pdf

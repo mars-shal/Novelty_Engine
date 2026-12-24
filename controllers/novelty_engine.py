@@ -621,7 +621,7 @@ class NoveltyEngine:
         matches: list[SearchResult],
         final_score: float,
     ) -> list[str]:
-        if final_score >= 60 or not self._title_suggestion_generator:
+        if final_score >= 80 or not self._title_suggestion_generator:
             return []
         existing_themes = list(dict.fromkeys(
             d["matched_tag"] for d in matched_tag_details if d.get("matched_tag")
